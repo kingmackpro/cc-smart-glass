@@ -1,14 +1,6 @@
 -- MACK Smart Glasses HUD
 -- Advanced Peripherals 0.8.x / CC:Tweaked
--- High-contrast compact layout. Position and rotation fields verified
--- against the live getOwner() dump: x/y/z and yaw/pitch.
-
-local function safeCall(fn, ...)
-    if type(fn) ~= "function" then
-        return false, "API function unavailable"
-    end
-    return pcall(fn, ...)
-end
+-- Uses verified owner fields: x/y/z and yaw/pitch.
 
 local function log(message)
     local file = fs.open("mack_hud.log", "a")
@@ -18,100 +10,66 @@ local function log(message)
     end
 end
 
-local function requireGlasses()
-    if not smartglasses then
-        error("smartglasses API unavailable.")
-    end
+if not smartglasses then error("smartglasses API unavailable") end
+if not smartglasses.isEquipped() then error("Smart Glasses are not equipped") end
 
-    local ok, equipped = safeCall(smartglasses.isEquipped)
-    if not ok or not equipped then
-        error("Smart Glasses are not equipped.")
-    end
+local overlay = smartglasses.modules
+    and smartglasses.modules["advancedperipherals:overlay"]
+if not overlay then error("Overlay module missing") end
 
-    local overlay = smartglasses.modules
-        and smartglasses.modules["advancedperipherals:overlay"]
+-- IMPORTANT: remove objects left behind by previous versions of this HUD.
+-- This clears ALL objects in the Overlay module, not just this HUD.
+overlay.clear()
 
-    if not overlay then
-        error("Overlay module missing from Smart Glasses.")
-    end
-
-    return overlay
-end
-
-local overlay = requireGlasses()
-log("Starting MACK HUD")
-
-local function rectangle(x, y, width, height, color, opacity)
+local function rect(x, y, w, h, color, opacity)
     return overlay.createRectangle({
-        gui = true,
-        x = x,
-        y = y,
-        sizeX = width,
-        sizeY = height,
-        color = color,
-        opacity = opacity
+        gui = true, x = x, y = y,
+        sizeX = w, sizeY = h,
+        color = color, opacity = opacity
     })
 end
 
-local function text(x, y, value, color, size)
+local function txt(x, y, value, color, size)
     return overlay.createText({
-        gui = true,
-        x = x,
-        y = y,
-        content = value,
-        color = color,
-        fontSize = size or 1,
-        shadow = true
+        gui = true, x = x, y = y,
+        content = value, color = color,
+        fontSize = size or 1, shadow = true
     })
 end
 
--- Dark, nearly opaque panel for readability in daylight and at night.
-rectangle(8, 8, 158, 88, 0x050A12, 0.98)
-rectangle(8, 8, 2, 88, 0x18DDF2, 1)
-rectangle(15, 25, 144, 1, 0x244052, 1)
-rectangle(15, 43, 144, 1, 0x244052, 1)
+-- One clean panel; no separator rectangles (they were stretching across the view).
+rect(8, 8, 210, 108, 0x07111D, 0.96)
+rect(8, 8, 3, 108, 0x19DDF2, 1)
 
-text(16, 13, "MACK // SMART HUD", 0x42E8F5, 1.05)
-local status = text(16, 30, "● ONLINE", 0x72F1A3)
-local health = text(16, 49, "HEALTH  -- / --", 0xFF7777)
-local coords = text(16, 62, "POS  --, --, --", 0xF2F6FA)
-local dimension = text(16, 75, "WORLD  loading...", 0xB7C9D8)
-local facing = text(16, 88, "LOOK  -- / --", 0xB7C9D8)
+txt(18, 14, "MACK // SMART HUD", 0x35E6F2, 1.15)
+local status = txt(18, 34, "ONLINE", 0x72F1A3, 1.05)
+local health = txt(18, 53, "HEALTH  -- / --", 0xFF7777, 1.0)
+local coords = txt(18, 69, "POS  --, --, --", 0xFFFFFF, 1.0)
+local dimension = txt(18, 85, "WORLD  loading...", 0xC5D4E2, 1.0)
+local facing = txt(18, 101, "LOOK  -- / --", 0xC5D4E2, 1.0)
 
-local function number(value, decimals)
-    if type(value) ~= "number" then
-        return "--"
-    end
-    return string.format("%." .. (decimals or 1) .. "f", value)
+local function fmt(value)
+    if type(value) ~= "number" then return "--" end
+    return string.format("%.1f", value)
 end
 
 local function update()
-    local ok, owner = safeCall(smartglasses.getOwner)
+    local ok, owner = pcall(smartglasses.getOwner)
     if not ok or type(owner) ~= "table" then
-        status.setContent("● NO PLAYER DATA")
+        status.setContent("NO PLAYER DATA")
         status.setColor(0xFF7777)
         return
     end
 
-    health.setContent("HEALTH  " ..
-        number(owner.health, 1) .. " / " ..
-        number(owner.maxHealth, 1))
-
-    coords.setContent("POS  " ..
-        number(owner.x, 1) .. ", " ..
-        number(owner.y, 1) .. ", " ..
-        number(owner.z, 1))
-
+    health.setContent("HEALTH  " .. fmt(owner.health) .. " / " .. fmt(owner.maxHealth))
+    coords.setContent("POS  " .. fmt(owner.x) .. ", " .. fmt(owner.y) .. ", " .. fmt(owner.z))
     dimension.setContent("WORLD  " .. tostring(owner.dimension or "unknown"))
-
-    facing.setContent("LOOK  " ..
-        number(owner.yaw, 1) .. " / " ..
-        number(owner.pitch, 1))
-
-    status.setContent("● ONLINE")
+    facing.setContent("LOOK  " .. fmt(owner.yaw) .. " / " .. fmt(owner.pitch))
+    status.setContent("ONLINE")
     status.setColor(0x72F1A3)
 end
 
+log("MACK HUD started")
 local ok, err = pcall(function()
     update()
     while smartglasses.isEquipped() do
@@ -125,5 +83,4 @@ if not ok then
     error(err)
 end
 
-status.setContent("● GLASSES OFF")
-log("HUD stopped: glasses unequipped")
+log("MACK HUD stopped")
