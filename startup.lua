@@ -1,11 +1,7 @@
 -- MACK Smart Glasses HUD
 -- Advanced Peripherals 0.8.x / CC:Tweaked
---
--- Install as startup.lua on the Smart Glasses computer.
--- Requires Smart Glasses to be equipped and the Overlay module installed.
---
--- This script intentionally does NOT call overlay.clear(), because that would
--- erase overlays belonging to other programs.
+-- High-contrast compact layout. Position and rotation fields verified
+-- against the live getOwner() dump: x/y/z and yaw/pitch.
 
 local function safeCall(fn, ...)
     if type(fn) ~= "function" then
@@ -24,7 +20,7 @@ end
 
 local function requireGlasses()
     if not smartglasses then
-        error("smartglasses API unavailable. Open the glasses interface and run this on the glasses computer.")
+        error("smartglasses API unavailable.")
     end
 
     local ok, equipped = safeCall(smartglasses.isEquipped)
@@ -32,57 +28,55 @@ local function requireGlasses()
         error("Smart Glasses are not equipped.")
     end
 
-    local modules = smartglasses.modules
-    local overlay = modules and modules["advancedperipherals:overlay"]
+    local overlay = smartglasses.modules
+        and smartglasses.modules["advancedperipherals:overlay"]
+
     if not overlay then
-        error("Overlay module missing. Install advancedperipherals:overlay in the glasses.")
+        error("Overlay module missing from Smart Glasses.")
     end
 
     return overlay
 end
 
 local overlay = requireGlasses()
-log("Starting HUD")
+log("Starting MACK HUD")
 
-local function makeText(x, y, text, color, size)
+local function rectangle(x, y, width, height, color, opacity)
+    return overlay.createRectangle({
+        gui = true,
+        x = x,
+        y = y,
+        sizeX = width,
+        sizeY = height,
+        color = color,
+        opacity = opacity
+    })
+end
+
+local function text(x, y, value, color, size)
     return overlay.createText({
         gui = true,
         x = x,
         y = y,
-        content = text,
+        content = value,
         color = color,
         fontSize = size or 1,
         shadow = true
     })
 end
 
--- Fixed GUI pixel coordinates: getGuiSize() returned 0x0 in earlier tests.
-local panel = overlay.createRectangle({
-    gui = true,
-    x = 8,
-    y = 8,
-    sizeX = 158,
-    sizeY = 82,
-    color = 0x101820,
-    opacity = 0.78
-})
+-- Dark, nearly opaque panel for readability in daylight and at night.
+rectangle(8, 8, 158, 88, 0x050A12, 0.98)
+rectangle(8, 8, 2, 88, 0x18DDF2, 1)
+rectangle(15, 25, 144, 1, 0x244052, 1)
+rectangle(15, 43, 144, 1, 0x244052, 1)
 
-local accent = overlay.createRectangle({
-    gui = true,
-    x = 8,
-    y = 8,
-    sizeX = 2,
-    sizeY = 82,
-    color = 0x20D9E8,
-    opacity = 1
-})
-
-local title = makeText(16, 13, "MACK // SMART HUD", 0x20D9E8, 1.1)
-local status = makeText(16, 27, "SYSTEM  ONLINE", 0x80FFB0)
-local health = makeText(16, 41, "HP   -- / --", 0xFF7777)
-local coords = makeText(16, 54, "XYZ  --, --, --", 0xFFFFFF)
-local dimension = makeText(16, 67, "DIM  loading...", 0xB6C8D8)
-local facing = makeText(16, 80, "ROT  -- / --", 0xB6C8D8)
+text(16, 13, "MACK // SMART HUD", 0x42E8F5, 1.05)
+local status = text(16, 30, "● ONLINE", 0x72F1A3)
+local health = text(16, 49, "HEALTH  -- / --", 0xFF7777)
+local coords = text(16, 62, "POS  --, --, --", 0xF2F6FA)
+local dimension = text(16, 75, "WORLD  loading...", 0xB7C9D8)
+local facing = text(16, 88, "LOOK  -- / --", 0xB7C9D8)
 
 local function number(value, decimals)
     if type(value) ~= "number" then
@@ -94,28 +88,28 @@ end
 local function update()
     local ok, owner = safeCall(smartglasses.getOwner)
     if not ok or type(owner) ~= "table" then
-        status.setContent("SYSTEM  NO PLAYER DATA")
+        status.setContent("● NO PLAYER DATA")
+        status.setColor(0xFF7777)
         return
     end
 
-    health.setContent("HP   " ..
+    health.setContent("HEALTH  " ..
         number(owner.health, 1) .. " / " ..
         number(owner.maxHealth, 1))
 
-    -- Confirmed by the user's owner_dump.txt diagnostic:
-    -- position = x/y/z, rotation = yaw/pitch.
-    coords.setContent("XYZ  " ..
+    coords.setContent("POS  " ..
         number(owner.x, 1) .. ", " ..
         number(owner.y, 1) .. ", " ..
         number(owner.z, 1))
 
-    dimension.setContent("DIM  " .. tostring(owner.dimension or "unknown"))
+    dimension.setContent("WORLD  " .. tostring(owner.dimension or "unknown"))
 
-    facing.setContent("ROT  " ..
+    facing.setContent("LOOK  " ..
         number(owner.yaw, 1) .. " / " ..
         number(owner.pitch, 1))
 
-    status.setContent("SYSTEM  ONLINE")
+    status.setContent("● ONLINE")
+    status.setColor(0x72F1A3)
 end
 
 local ok, err = pcall(function()
@@ -131,5 +125,5 @@ if not ok then
     error(err)
 end
 
-status.setContent("SYSTEM  GLASSES OFF")
+status.setContent("● GLASSES OFF")
 log("HUD stopped: glasses unequipped")
