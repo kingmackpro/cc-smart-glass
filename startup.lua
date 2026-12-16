@@ -56,8 +56,7 @@ local function makeText(x, y, text, color, size)
     })
 end
 
--- Layout uses fixed GUI pixel coordinates deliberately. getGuiSize() was
--- returning 0x0 in the earlier diagnostics, so this HUD doesn't depend on it.
+-- Fixed GUI pixel coordinates: getGuiSize() returned 0x0 in earlier tests.
 local panel = overlay.createRectangle({
     gui = true,
     x = 8,
@@ -99,20 +98,22 @@ local function update()
         return
     end
 
-    local hp = number(owner.health, 1)
-    local maxHp = number(owner.maxHealth, 1)
-    health.setContent("HP   " .. hp .. " / " .. maxHp)
+    health.setContent("HP   " ..
+        number(owner.health, 1) .. " / " ..
+        number(owner.maxHealth, 1))
 
+    -- Confirmed by the user's owner_dump.txt diagnostic:
+    -- position = x/y/z, rotation = yaw/pitch.
     coords.setContent("XYZ  " ..
-        number(owner.posX, 1) .. ", " ..
-        number(owner.posY, 1) .. ", " ..
-        number(owner.posZ, 1))
+        number(owner.x, 1) .. ", " ..
+        number(owner.y, 1) .. ", " ..
+        number(owner.z, 1))
 
     dimension.setContent("DIM  " .. tostring(owner.dimension or "unknown"))
 
     facing.setContent("ROT  " ..
-        number(owner.rotationYaw, 1) .. " / " ..
-        number(owner.rotationPitch, 1))
+        number(owner.yaw, 1) .. " / " ..
+        number(owner.pitch, 1))
 
     status.setContent("SYSTEM  ONLINE")
 end
